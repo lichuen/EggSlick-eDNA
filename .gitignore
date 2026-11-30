@@ -1,0 +1,32 @@
+# Sequence data and pipeline outputs (scripts only tracked in Git)
+raw data/
+raw_data/
+trimmed/
+logs/
+dada2_output/
+filtered/
+
+# Large bioinformatics / R output files
+*.fastq
+*.fastq.gz
+*.fq
+*.fq.gz
+*.fa
+*.fasta
+*.rds
+*.RData
+*.pdf
+*.tsv
+*.csv
+
+# R / RStudio / OS artifacts
+.Rhistory
+.Rapp.history
+.Rproj.user/
+*.Rproj
+.DS_Store
+Thumbs.db
+*:Zone.Identifier
+
+# Local backup scratchpad script
+scripts/EggSlick_eDNA_DADA2.R
