@@ -27,6 +27,7 @@ suppressPackageStartupMessages({
   library(ShortRead)
   library(Biostrings)
   library(tidyverse)
+  library(lulu)
 })
 
 # Anchor project root to EggSlick/ (works regardless of working directory or OS)
@@ -267,7 +268,7 @@ res_12S      <- run_dada2_marker("12S_Scle")
 #
 # Uncomment to run LULU in R once match_list.txt is ready:
 #
-# library(lulu) # devtools::install_github("tobiasgf/lulu")
+library(lulu) # devtools::install_github("tobiasgf/lulu")
 #
 # run_lulu_marker <- function(marker_name) {
 #   out_dir <- file.path(OUTPUT_DIR, marker_name)
@@ -286,3 +287,4 @@ res_12S      <- run_dada2_marker("12S_Scle")
 # lulu_ITSCoral <- run_lulu_marker("CoralITS2")
 # lulu_ITSAcro  <- run_lulu_marker("CoralITS2_acro")
 # lulu_12S      <- run_lulu_marker("12S_Scle")
+
