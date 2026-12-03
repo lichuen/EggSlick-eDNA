@@ -2,10 +2,15 @@
 # ==============================================================================
 # run_vsearch_taxonomy.sh
 #
-# Assigns taxonomy to LULU-curated ITS2 ASV datasets (CoralITS2, CoralITS2_acro)
-# in WSL using vsearch from the crabs_git conda environment against the
-# CRABS-built Cnidaria ITS2 SINTAX database:
-#   /home/leechuen/coral_project/crabs_database/cnidaria_its2.sintax.fasta
+# Assigns taxonomy to LULU-curated ASV datasets (CoralITS2, CoralITS2_acro,
+# 12S_Scle) in WSL using vsearch from the crabs_git conda environment against
+# their respective CRABS-built SINTAX databases:
+#   - CoralITS2, CoralITS2_acro -> cnidaria_its2.sintax.fasta
+#   - 12S_Scle                  -> scleractinia_12s.sintax.fasta
+#
+# Usage:
+#   ./run_vsearch_taxonomy.sh                     # runs all 3 markers
+#   ./run_vsearch_taxonomy.sh 12S_Scle            # runs specific marker(s)
 #
 # Runs both:
 #   1. vsearch --sintax         (bootstrap k-mer classifier, cutoff 0.8)
@@ -22,10 +27,20 @@ WSL_PROJECT_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
 WSL_DADA2_DIR="$WSL_PROJECT_DIR/dada2_output"
 WIN_DADA2_DIR="/mnt/c/Users/Allenchen/Desktop/Chuen items/eDNA project(desktop)/Analysis/EggSlick/dada2_output"
 
-DB_FASTA="/home/leechuen/coral_project/crabs_database/cnidaria_its2.sintax.fasta"
+declare -A DB_MAP=(
+  [CoralITS2]="/home/leechuen/coral_project/crabs_database/cnidaria_its2.sintax.fasta"
+  [CoralITS2_acro]="/home/leechuen/coral_project/crabs_database/cnidaria_its2.sintax.fasta"
+  [12S_Scle]="/home/leechuen/coral_project/crabs_database/scleractinia_12s.sintax.fasta"
+)
+
 VSEARCH_BIN="/home/leechuen/miniforge3/envs/crabs_git/bin/vsearch"
 
-MARKERS=("CoralITS2" "CoralITS2_acro")
+if [ $# -gt 0 ]; then
+  MARKERS=("$@")
+else
+  MARKERS=("CoralITS2" "CoralITS2_acro" "12S_Scle")
+fi
+
 THREADS=4
 SINTAX_CUTOFF=0.8
 GLOBAL_MIN_ID=0.80
@@ -42,16 +57,16 @@ if [ ! -x "$VSEARCH_BIN" ]; then
   fi
 fi
 
-if [ ! -f "$DB_FASTA" ]; then
-  echo "ERROR: Reference database not found: $DB_FASTA" >&2
-  exit 1
-fi
-
 echo "Using vsearch: $VSEARCH_BIN"
 "$VSEARCH_BIN" --version | head -n 1
-echo "Using database: $DB_FASTA ($(grep -c '^>' "$DB_FASTA") reference sequences)"
 
 for marker in "${MARKERS[@]}"; do
+  DB_FASTA="${DB_MAP[$marker]:-}"
+  if [ -z "$DB_FASTA" ] || [ ! -f "$DB_FASTA" ]; then
+    echo "ERROR: Reference database not found for $marker: $DB_FASTA" >&2
+    exit 1
+  fi
+
   win_marker_dir="$WIN_DADA2_DIR/$marker"
   wsl_marker_dir="$WSL_DADA2_DIR/$marker"
   fasta_name="${marker}_LULU_curated_ASVs.fa"
@@ -65,7 +80,8 @@ for marker in "${MARKERS[@]}"; do
 
   echo ""
   echo "============================================================"
-  echo "Marker: $marker"
+  echo "Marker:   $marker"
+  echo "Database: $DB_FASTA ($(grep -c '^>' "$DB_FASTA") reference sequences)"
   echo "============================================================"
 
   echo "[1/4] Copying $fasta_name from Windows to WSL..."

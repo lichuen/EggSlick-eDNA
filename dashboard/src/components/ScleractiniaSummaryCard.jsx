@@ -6,17 +6,20 @@ export function ScleractiniaSummaryCard({ markers, selectedGenus, onSelectGenus,
   const [wrapRef, width] = useContainerWidth(560);
   const svgRef = useRef(null);
   const [tab, setTab] = useState('genera'); // 'genera' | 'species'
-  const [filterScope, setFilterScope] = useState('all'); // 'all' | 'shared' | 'its2' | 'acro'
+  const [filterScope, setFilterScope] = useState('all'); // 'all' | 'all3' | 'shared' | 'its2' | 'acro' | 's12'
 
   const summary = useMemo(() => {
     const its2Asvs = (markers?.CoralITS2?.asvs || []).filter((a) => a.order === 'Scleractinia');
     const acroAsvs = (markers?.CoralITS2_acro?.asvs || []).filter((a) => a.order === 'Scleractinia');
+    const s12Asvs = (markers?.['12S_Scle']?.asvs || []).filter((a) => a.order === 'Scleractinia');
 
     const its2Tot = markers?.CoralITS2?.total_reads || 1;
     const acroTot = markers?.CoralITS2_acro?.total_reads || 1;
+    const s12Tot = markers?.['12S_Scle']?.total_reads || 1;
 
     const its2Reads = its2Asvs.reduce((s, a) => s + a.total_reads, 0);
     const acroReads = acroAsvs.reduce((s, a) => s + a.total_reads, 0);
+    const s12Reads = s12Asvs.reduce((s, a) => s + a.total_reads, 0);
 
     const buildMap = (asvs, key) => {
       const m = new Map();
@@ -35,37 +38,58 @@ export function ScleractiniaSummaryCard({ markers, selectedGenus, onSelectGenus,
 
     const its2Fam = buildMap(its2Asvs, 'family');
     const acroFam = buildMap(acroAsvs, 'family');
+    const s12Fam = buildMap(s12Asvs, 'family');
+
     const its2Gen = buildMap(its2Asvs, 'genus');
     const acroGen = buildMap(acroAsvs, 'genus');
+    const s12Gen = buildMap(s12Asvs, 'genus');
+
     const its2Sp = buildMap(its2Asvs, 'species');
     const acroSp = buildMap(acroAsvs, 'species');
+    const s12Sp = buildMap(s12Asvs, 'species');
 
-    const mergeMaps = (m1, m2) => {
-      const names = new Set([...m1.keys(), ...m2.keys()]);
+    const mergeMaps = (m1, m2, m3) => {
+      const names = new Set([...m1.keys(), ...m2.keys(), ...m3.keys()]);
       return Array.from(names)
         .map((name) => {
           const a = m1.get(name);
           const b = m2.get(name);
-          const status = a && b ? 'Shared' : a ? 'CoralITS2 only' : 'CoralITS2_acro only';
+          const c = m3.get(name);
+          const nDetected = (a ? 1 : 0) + (b ? 1 : 0) + (c ? 1 : 0);
+          let status;
+          if (nDetected === 3) {
+            status = 'All 3';
+          } else if (nDetected === 2) {
+            status = '2 markers';
+          } else if (a) {
+            status = 'CoralITS2 only';
+          } else if (b) {
+            status = 'CoralITS2_acro only';
+          } else {
+            status = '12S_Scle only';
+          }
           return {
             name,
             displayName: name.replaceAll('_', ' '),
-            family: a?.family || b?.family || '—',
-            genus: a?.genus || b?.genus || '—',
+            family: a?.family || b?.family || c?.family || '—',
+            genus: a?.genus || b?.genus || c?.genus || '—',
             its2Reads: a?.reads || 0,
             acroReads: b?.reads || 0,
+            s12Reads: c?.reads || 0,
             its2Asvs: a?.asvs || 0,
             acroAsvs: b?.asvs || 0,
-            totalReads: (a?.reads || 0) + (b?.reads || 0),
+            s12Asvs: c?.asvs || 0,
+            nDetected,
+            totalReads: (a?.reads || 0) + (b?.reads || 0) + (c?.reads || 0),
             status,
           };
         })
         .sort((x, y) => y.totalReads - x.totalReads);
     };
 
-    const families = mergeMaps(its2Fam, acroFam);
-    const genera = mergeMaps(its2Gen, acroGen);
-    const species = mergeMaps(its2Sp, acroSp);
+    const families = mergeMaps(its2Fam, acroFam, s12Fam);
+    const genera = mergeMaps(its2Gen, acroGen, s12Gen);
+    const species = mergeMaps(its2Sp, acroSp, s12Sp);
 
     return {
       its2: {
@@ -84,12 +108,21 @@ export function ScleractiniaSummaryCard({ markers, selectedGenus, onSelectGenus,
         genera: acroGen.size,
         species: acroSp.size,
       },
+      s12: {
+        asvs: s12Asvs.length,
+        reads: s12Reads,
+        pctReads: (100 * s12Reads) / s12Tot,
+        families: s12Fam.size,
+        genera: s12Gen.size,
+        species: s12Sp.size,
+      },
       combined: {
         families: families.length,
         genera: genera.length,
         species: species.length,
-        sharedGenera: genera.filter((g) => g.status === 'Shared').length,
-        sharedSpecies: species.filter((s) => s.status === 'Shared').length,
+        all3Genera: genera.filter((g) => g.nDetected === 3).length,
+        sharedGenera: genera.filter((g) => g.nDetected >= 2).length,
+        sharedSpecies: species.filter((s) => s.nDetected >= 2).length,
       },
       genera,
       species,
@@ -104,18 +137,21 @@ export function ScleractiniaSummaryCard({ markers, selectedGenus, onSelectGenus,
         rank: 'Families',
         CoralITS2: summary.its2.families,
         CoralITS2_acro: summary.acro.families,
+        '12S_Scle': summary.s12.families,
         Combined: summary.combined.families,
       },
       {
         rank: 'Genera',
         CoralITS2: summary.its2.genera,
         CoralITS2_acro: summary.acro.genera,
+        '12S_Scle': summary.s12.genera,
         Combined: summary.combined.genera,
       },
       {
         rank: 'Species',
         CoralITS2: summary.its2.species,
         CoralITS2_acro: summary.acro.species,
+        '12S_Scle': summary.s12.species,
         Combined: summary.combined.species,
       },
     ];
@@ -131,17 +167,22 @@ export function ScleractiniaSummaryCard({ markers, selectedGenus, onSelectGenus,
 
     const g = svg.append('g').attr('transform', `translate(${margin.left},${margin.top})`);
 
-    const keys = ['CoralITS2', 'CoralITS2_acro', 'Combined'];
-    const colors = { CoralITS2: '#0284c7', CoralITS2_acro: '#0d9488', Combined: '#6366f1' };
+    const keys = ['CoralITS2', 'CoralITS2_acro', '12S_Scle', 'Combined'];
+    const colors = {
+      CoralITS2: '#0284c7',
+      CoralITS2_acro: '#0d9488',
+      '12S_Scle': '#f59e0b',
+      Combined: '#6366f1',
+    };
 
     const x0 = d3
       .scaleBand()
       .domain(chartRows.map((d) => d.rank))
       .range([0, innerW])
-      .paddingInner(0.28)
-      .paddingOuter(0.14);
+      .paddingInner(0.24)
+      .paddingOuter(0.1);
 
-    const x1 = d3.scaleBand().domain(keys).range([0, x0.bandwidth()]).padding(0.12);
+    const x1 = d3.scaleBand().domain(keys).range([0, x0.bandwidth()]).padding(0.1);
     const yMax = d3.max(chartRows, (d) => d.Combined) || 1;
     const y = d3.scaleLinear().domain([0, yMax * 1.15]).nice().range([innerH, 0]);
 
@@ -190,6 +231,7 @@ export function ScleractiniaSummaryCard({ markers, selectedGenus, onSelectGenus,
           lines: [
             { label: 'CoralITS2', value: String(d.row.CoralITS2) },
             { label: 'CoralITS2_acro', value: String(d.row.CoralITS2_acro) },
+            { label: '12S_Scle', value: String(d.row['12S_Scle']) },
             { label: 'Combined Unique', value: String(d.row.Combined) },
           ],
         });
@@ -207,16 +249,18 @@ export function ScleractiniaSummaryCard({ markers, selectedGenus, onSelectGenus,
       .attr('x', (d) => x1(d.key) + x1.bandwidth() / 2)
       .attr('y', (d) => y(d.value) - 5)
       .attr('text-anchor', 'middle')
-      .style('font-size', '11px')
+      .style('font-size', '10.5px')
       .style('font-weight', '700')
       .style('fill', '#1e293b')
       .text((d) => d.value);
   }, [summary, width, onTooltip]);
 
   const activeList = (tab === 'genera' ? summary.genera : summary.species).filter((item) => {
-    if (filterScope === 'shared') return item.status === 'Shared';
+    if (filterScope === 'all3') return item.nDetected === 3;
+    if (filterScope === 'shared') return item.nDetected >= 2;
     if (filterScope === 'its2') return item.status === 'CoralITS2 only';
     if (filterScope === 'acro') return item.status === 'CoralITS2_acro only';
+    if (filterScope === 's12') return item.status === '12S_Scle only';
     return true;
   });
 
@@ -226,7 +270,7 @@ export function ScleractiniaSummaryCard({ markers, selectedGenus, onSelectGenus,
         <div>
           <h2 className="chart-title">Scleractinian Coral Diversity Summary (Order: Scleractinia)</h2>
           <p className="chart-subtitle">
-            Stony coral richness detected by CoralITS2 ({summary.its2.pctReads.toFixed(1)}% of reads) vs. CoralITS2_acro ({summary.acro.pctReads.toFixed(1)}% of reads) — Hybrid Consensus
+            Stony coral richness across CoralITS2 ({summary.its2.pctReads.toFixed(1)}% reads), CoralITS2_acro ({summary.acro.pctReads.toFixed(1)}% reads), and 12S_Scle ({summary.s12.pctReads.toFixed(1)}% reads) — Hybrid Consensus
           </p>
         </div>
       </div>
@@ -250,13 +294,22 @@ export function ScleractiniaSummaryCard({ markers, selectedGenus, onSelectGenus,
             {summary.acro.families} families · {summary.acro.asvs} ASVs · {summary.acro.reads.toLocaleString()} reads
           </span>
         </div>
+        <div className="kpi-card" style={{ background: '#fffbeb', borderColor: '#fde68a', boxShadow: 'none' }}>
+          <span className="kpi-label" style={{ color: '#b45309' }}>12S_Scle (Scleractinia)</span>
+          <span className="kpi-value" style={{ color: '#78350f' }}>
+            {summary.s12.genera} genera · {summary.s12.species} species
+          </span>
+          <span className="kpi-sub" style={{ color: '#92400e' }}>
+            {summary.s12.families} families · {summary.s12.asvs} ASVs · {summary.s12.reads.toLocaleString()} reads
+          </span>
+        </div>
         <div className="kpi-card" style={{ background: '#eef2ff', borderColor: '#c7d2fe', boxShadow: 'none' }}>
           <span className="kpi-label" style={{ color: '#4338ca' }}>Combined Unique Scleractinia</span>
           <span className="kpi-value" style={{ color: '#312e81' }}>
             {summary.combined.genera} genera · {summary.combined.species} species
           </span>
           <span className="kpi-sub" style={{ color: '#3730a3' }}>
-            {summary.combined.families} families · {summary.combined.sharedGenera} shared genera · {summary.combined.sharedSpecies} shared species
+            {summary.combined.families} families · {summary.combined.all3Genera} in all 3 · {summary.combined.sharedGenera} in ≥2 markers
           </span>
         </div>
       </div>
@@ -274,6 +327,10 @@ export function ScleractiniaSummaryCard({ markers, selectedGenus, onSelectGenus,
             <span className="legend-item">
               <span className="legend-swatch" style={{ background: '#0d9488' }} />
               CoralITS2_acro
+            </span>
+            <span className="legend-item">
+              <span className="legend-swatch" style={{ background: '#f59e0b' }} />
+              12S_Scle
             </span>
             <span className="legend-item">
               <span className="legend-swatch" style={{ background: '#6366f1' }} />
@@ -307,9 +364,11 @@ export function ScleractiniaSummaryCard({ markers, selectedGenus, onSelectGenus,
               aria-label="Filter by marker overlap"
             >
               <option value="all">All ({tab === 'genera' ? summary.combined.genera : summary.combined.species})</option>
-              <option value="shared">Shared by both markers</option>
+              <option value="all3">Detected in all 3 markers</option>
+              <option value="shared">Shared (2+ markers)</option>
               <option value="its2">CoralITS2 only</option>
               <option value="acro">CoralITS2_acro only</option>
+              <option value="s12">12S_Scle only</option>
             </select>
           </div>
 
@@ -321,13 +380,14 @@ export function ScleractiniaSummaryCard({ markers, selectedGenus, onSelectGenus,
             style={{ maxBlockSize: '255px' }}
           >
             <table className="asv-table">
-              <caption>Scleractinian {tab} detected across CoralITS2 and CoralITS2_acro</caption>
+              <caption>Scleractinian {tab} detected across CoralITS2, CoralITS2_acro, and 12S_Scle</caption>
               <thead>
                 <tr>
                   <th scope="col">{tab === 'genera' ? 'Genus' : 'Species'}</th>
                   <th scope="col">Family</th>
                   <th scope="col" className="num-col">CoralITS2</th>
-                  <th scope="col" className="num-col">CoralITS2_acro</th>
+                  <th scope="col" className="num-col">ITS2_acro</th>
+                  <th scope="col" className="num-col">12S_Scle</th>
                   <th scope="col">Detection</th>
                 </tr>
               </thead>
@@ -351,12 +411,13 @@ export function ScleractiniaSummaryCard({ markers, selectedGenus, onSelectGenus,
                       <td>{item.family}</td>
                       <td className="num-col">{item.its2Reads > 0 ? item.its2Reads.toLocaleString() : '—'}</td>
                       <td className="num-col">{item.acroReads > 0 ? item.acroReads.toLocaleString() : '—'}</td>
+                      <td className="num-col">{item.s12Reads > 0 ? item.s12Reads.toLocaleString() : '—'}</td>
                       <td>
                         <span
                           className={`badge ${
-                            item.status === 'Shared'
+                            item.nDetected === 3
                               ? 'badge-high'
-                              : item.status === 'CoralITS2 only'
+                              : item.nDetected === 2
                                 ? 'badge-mid'
                                 : 'badge-none'
                           }`}

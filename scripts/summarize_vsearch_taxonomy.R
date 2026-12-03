@@ -21,7 +21,7 @@ OUTPUT_DIR <- here::here("dada2_output")
 PLOT_DIR   <- file.path(OUTPUT_DIR, "plots")
 dir.create(PLOT_DIR, showWarnings = FALSE, recursive = TRUE)
 
-MARKERS <- c("CoralITS2", "CoralITS2_acro")
+MARKERS <- c("12S_Scle", "CoralITS2", "CoralITS2_acro")
 
 # ---- Helper: Parse SINTAX rank string (e.g. "d:NA,p:Cnidaria,...") -----------
 extract_rank <- function(tax_vec, prefix) {
@@ -211,12 +211,12 @@ p2 <- ggplot(rate_long, aes(x = rank, y = pct, fill = metric)) +
   scale_y_continuous(limits = c(0, 112), breaks = seq(0, 100, 20), labels = function(x) paste0(x, "%")) +
   labs(
     title = "Taxonomic Assignment Depth (SINTAX >= 0.8 + usearch_global >= 97% rescue)",
-    subtitle = "Comparison of assignment rate by unique ASV count vs. total read abundance (Cnidaria ITS2 DB)",
+    subtitle = "Comparison of assignment rate by unique ASV count vs. total read abundance (CRABS ITS2 & 12S DBs)",
     x = "Taxonomic Rank", y = "Assigned (%)", fill = NULL
   ) +
   theme_clean
 
-ggsave(file.path(PLOT_DIR, "plot2_taxonomy_assignment_rates.png"), p2, width = 10, height = 5, dpi = 300, bg = "white")
+ggsave(file.path(PLOT_DIR, "plot2_taxonomy_assignment_rates.png"), p2, width = 13, height = 5, dpi = 300, bg = "white")
 
 # ==============================================================================
 # Plot 3: Top 15 Coral Genera by Relative Read Abundance (Hybrid Consensus)
@@ -363,6 +363,7 @@ make_sample_plot <- function(marker, out_png) {
   ggsave(file.path(PLOT_DIR, out_png), p, width = 12, height = 6, dpi = 300, bg = "white")
 }
 
+make_sample_plot("12S_Scle",       "plot5b_sample_composition_12S_Scle.png")
 make_sample_plot("CoralITS2",      "plot4_sample_composition_CoralITS2.png")
 make_sample_plot("CoralITS2_acro", "plot5_sample_composition_CoralITS2_acro.png")
 
@@ -388,13 +389,13 @@ p6 <- ggplot(pident_df, aes(x = pident, fill = sintax_genus_assigned)) +
   labs(
     title = "Global Alignment % Identity Distribution (vsearch --usearch_global)",
     subtitle = "Matched curated ASVs (>= 80% id) colored by SINTAX genus assignment; dashed red line = 97% identity",
-    x = "Percent Identity to Best Cnidaria ITS2 Reference (%)",
+    x = "Percent Identity to Best Reference Sequence (%)",
     y = "Number of Curated ASVs",
     fill = NULL
   ) +
   theme_clean
 
-ggsave(file.path(PLOT_DIR, "plot6_pident_distribution.png"), p6, width = 10, height = 4.8, dpi = 300, bg = "white")
+ggsave(file.path(PLOT_DIR, "plot6_pident_distribution.png"), p6, width = 13, height = 4.8, dpi = 300, bg = "white")
 
 # ==============================================================================
 # Plots 7 & 8: Order and Family Relative Read Abundance

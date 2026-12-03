@@ -8,10 +8,17 @@ const GENUS_COLORS = [
   '#14b8a6', '#f43f5e', '#3b82f6', '#d97706',
 ];
 
+const PRIMER_NAMES = ['CoralITS2', 'CoralITS2_acro', '12S_Scle'];
+
 const PRIMER_COLORS = {
   CoralITS2: '#0284c7',
   CoralITS2_acro: '#0d9488',
+  '12S_Scle': '#f59e0b',
 };
+
+function isPrimerLabel(label) {
+  return label in PRIMER_COLORS;
+}
 
 // Strip leading marker prefix (c/a/s) to match sites across primers when needed
 function baseSiteName(sample) {
@@ -34,10 +41,10 @@ export function GenusChordChart({ markers, activeMarker, selectedGenus, onSelect
     }
   }, [activeMarker]);
 
-  // Exact set of Scleractinian genera across both primers
+  // Exact set of Scleractinian genera across all 3 primers
   const scleractiniaSet = useMemo(() => {
     const s = new Set();
-    for (const m of ['CoralITS2', 'CoralITS2_acro']) {
+    for (const m of PRIMER_NAMES) {
       for (const a of markers?.[m]?.asvs || []) {
         if (a.order === 'Scleractinia' && a.genus) {
           s.add(a.genus);
@@ -48,14 +55,14 @@ export function GenusChordChart({ markers, activeMarker, selectedGenus, onSelect
   }, [markers]);
 
   const chordModel = useMemo(() => {
-    const its2 = markers?.CoralITS2;
-    const acro = markers?.CoralITS2_acro;
-    if (!its2 || !acro) return null;
+    const activePrimers = PRIMER_NAMES.filter((name) => markers?.[name]);
+    if (activePrimers.length === 0) return null;
 
     if (chordMode === 'primer_genus') {
-      // Bipartite chord: CoralITS2 & CoralITS2_acro <-> Top N Scleractinian genera
+      // Bipartite chord: all active primers <-> Top N Scleractinian genera
       const genusTotals = new Map();
-      for (const m of [its2, acro]) {
+      for (const name of activePrimers) {
+        const m = markers[name];
         for (const g of m.genus_summary || []) {
           if (!scleractiniaSet.has(g.genus)) continue;
           genusTotals.set(g.genus, (genusTotals.get(g.genus) || 0) + g.rel_abund);
@@ -66,61 +73,48 @@ export function GenusChordChart({ markers, activeMarker, selectedGenus, onSelect
         .slice(0, topN)
         .map(([g]) => g);
 
-      const labels = ['CoralITS2', 'CoralITS2_acro', ...topGenera];
+      const nPrimers = activePrimers.length;
+      const labels = [...activePrimers, ...topGenera];
       const n = labels.length;
       const matrix = Array.from({ length: n }, () => Array(n).fill(0));
       const meta = {};
 
-      const its2Map = new Map((its2.genus_summary || []).map((g) => [g.genus, g]));
-      const acroMap = new Map((acro.genus_summary || []).map((g) => [g.genus, g]));
+      const primerMaps = activePrimers.map(
+        (name) => new Map((markers[name].genus_summary || []).map((g) => [g.genus, g])),
+      );
 
       topGenera.forEach((genus, i) => {
-        const gIdx = i + 2;
-        const g1 = its2Map.get(genus);
-        const g2 = acroMap.get(genus);
-        // Weight ribbons by relative abundance (%) so both primers are balanced on the circle
-        const w1 = g1 ? Number(g1.rel_abund.toFixed(2)) : 0;
-        const w2 = g2 ? Number(g2.rel_abund.toFixed(2)) : 0;
-        matrix[0][gIdx] = w1;
-        matrix[gIdx][0] = w1;
-        matrix[1][gIdx] = w2;
-        matrix[gIdx][1] = w2;
-
-        meta[`0-${gIdx}`] = {
-          primer: 'CoralITS2',
-          genus,
-          relAbund: w1,
-          reads: g1?.reads || 0,
-          asvs: g1?.n_asvs || 0,
-        };
-        meta[`1-${gIdx}`] = {
-          primer: 'CoralITS2_acro',
-          genus,
-          relAbund: w2,
-          reads: g2?.reads || 0,
-          asvs: g2?.n_asvs || 0,
-        };
+        const gIdx = i + nPrimers;
+        activePrimers.forEach((primerName, pIdx) => {
+          const gEntry = primerMaps[pIdx].get(genus);
+          const w = gEntry ? Number(gEntry.rel_abund.toFixed(2)) : 0;
+          matrix[pIdx][gIdx] = w;
+          matrix[gIdx][pIdx] = w;
+          meta[`${pIdx}-${gIdx}`] = {
+            primer: primerName,
+            genus,
+            relAbund: w,
+            reads: gEntry?.reads || 0,
+            asvs: gEntry?.n_asvs || 0,
+          };
+        });
       });
 
-      return { labels, matrix, meta, mode: 'primer_genus' };
+      return { labels, matrix, meta, nPrimers, mode: 'primer_genus' };
     }
 
     // Mode: 'cooccurrence' — Genus x Genus sample co-occurrence
     let sampleList = [];
-    if (markerScope === 'CoralITS2') {
-      sampleList = (its2.sample_composition || []).map((s) => ({
-        sample: s.sample,
-        genera: s.genera,
-      }));
-    } else if (markerScope === 'CoralITS2_acro') {
-      sampleList = (acro.sample_composition || []).map((s) => ({
+    if (markerScope !== 'Combined' && markers?.[markerScope]) {
+      sampleList = (markers[markerScope].sample_composition || []).map((s) => ({
         sample: s.sample,
         genera: s.genera,
       }));
     } else {
-      // Combined by base site name (union of detections across CoralITS2 & CoralITS2_acro)
+      // Combined by base site name (union of detections across all 3 primers)
       const siteMap = new Map();
-      for (const src of [its2, acro]) {
+      for (const name of activePrimers) {
+        const src = markers[name];
         for (const s of src.sample_composition || []) {
           const site = baseSiteName(s.sample);
           if (!siteMap.has(site)) siteMap.set(site, { sample: site, genera: {} });
@@ -216,7 +210,7 @@ export function GenusChordChart({ markers, activeMarker, selectedGenus, onSelect
     const getColor = (idx) => {
       const label = labels[idx];
       if (PRIMER_COLORS[label]) return PRIMER_COLORS[label];
-      const colorIdx = chordModel.mode === 'primer_genus' ? idx - 2 : idx;
+      const colorIdx = chordModel.mode === 'primer_genus' ? idx - (chordModel.nPrimers || 3) : idx;
       return GENUS_COLORS[Math.max(0, colorIdx) % GENUS_COLORS.length];
     };
 
@@ -317,7 +311,7 @@ export function GenusChordChart({ markers, activeMarker, selectedGenus, onSelect
             title: label,
             lines: [
               { label: 'Chord Weight', value: `${d.value.toFixed(1)}% rel. abundance sum` },
-              { label: 'Tip', value: label.startsWith('CoralITS2') ? 'Hover ribbons for genera' : 'Click to cross-filter' },
+              { label: 'Tip', value: isPrimerLabel(label) ? 'Hover ribbons for genera' : 'Click to cross-filter' },
             ],
           });
         } else {
@@ -337,7 +331,7 @@ export function GenusChordChart({ markers, activeMarker, selectedGenus, onSelect
       })
       .on('click', (_, d) => {
         const label = labels[d.index];
-        if (label.startsWith('CoralITS2')) return;
+        if (isPrimerLabel(label)) return;
         onSelectGenus(selectedGenus === label ? null : label);
       });
 
@@ -358,9 +352,9 @@ export function GenusChordChart({ markers, activeMarker, selectedGenus, onSelect
       )
       .attr('text-anchor', (d) => (d.angle > Math.PI ? 'end' : 'start'))
       .style('font-size', '11.5px')
-      .style('font-style', (d) => (labels[d.index].startsWith('CoralITS2') ? 'normal' : 'italic'))
+      .style('font-style', (d) => (isPrimerLabel(labels[d.index]) ? 'normal' : 'italic'))
       .style('font-weight', (d) =>
-        labels[d.index].startsWith('CoralITS2') || labels[d.index] === selectedGenus ? '700' : '500',
+        isPrimerLabel(labels[d.index]) || labels[d.index] === selectedGenus ? '700' : '500',
       )
       .style('fill', (d) => (labels[d.index] === selectedGenus ? '#e11d48' : '#1e293b'))
       .style('cursor', 'pointer')
@@ -369,7 +363,7 @@ export function GenusChordChart({ markers, activeMarker, selectedGenus, onSelect
       .on('mouseleave', () => setHoveredIdx(null))
       .on('click', (_, d) => {
         const label = labels[d.index];
-        if (label.startsWith('CoralITS2')) return;
+        if (isPrimerLabel(label)) return;
         onSelectGenus(selectedGenus === label ? null : label);
       });
   }, [chordModel, width, hoveredIdx, selectedGenus, onSelectGenus, onTooltip]);
@@ -381,12 +375,12 @@ export function GenusChordChart({ markers, activeMarker, selectedGenus, onSelect
           <h2 className="chart-title">
             {chordMode === 'cooccurrence'
               ? `Scleractinian Genus Co-occurrence Chord Diagram (${markerScope})`
-              : 'Primer ↔ Scleractinian Genus Chord Diagram (CoralITS2 & CoralITS2_acro)'}
+              : 'Primer ↔ Scleractinian Genus Chord Diagram (CoralITS2, CoralITS2_acro & 12S_Scle)'}
           </h2>
           <p className="chart-subtitle">
             {chordMode === 'cooccurrence'
               ? `Ribbons connect Scleractinian genera co-occurring in the same egg slick samples (≥ ${minReads} reads). Hover an arc or ribbon to inspect shared sites.`
-              : 'Bipartite chord showing how CoralITS2 and CoralITS2_acro share and enrich top Scleractinian genera (ribbon width = relative read abundance %).'}
+              : 'Bipartite chord showing how CoralITS2, CoralITS2_acro, and 12S_Scle share and enrich top Scleractinian genera (ribbon width = relative read abundance %).'}
           </p>
         </div>
 
@@ -410,7 +404,7 @@ export function GenusChordChart({ markers, activeMarker, selectedGenus, onSelect
 
           {chordMode === 'cooccurrence' && (
             <div className="control-group" role="group" aria-label="Primer scope">
-              {['CoralITS2', 'CoralITS2_acro', 'Combined'].map((sc) => (
+              {[...PRIMER_NAMES, 'Combined'].map((sc) => (
                 <button
                   key={sc}
                   type="button"

@@ -107,7 +107,9 @@ export function AssignmentRatesChart({ rates, marker, onTooltip }) {
       <div className="chart-header">
         <div>
           <h2 className="chart-title">SINTAX Assignment Depth ({marker})</h2>
-          <p className="chart-subtitle">Bootstrap ≥ 0.8 against Cnidaria ITS2 DB — unique ASVs vs. read abundance</p>
+          <p className="chart-subtitle">
+            Bootstrap ≥ 0.8 against {marker === '12S_Scle' ? 'Scleractinia 12S DB' : 'Cnidaria ITS2 DB'} — unique ASVs vs. read abundance
+          </p>
         </div>
       </div>
       <div ref={wrapRef}>

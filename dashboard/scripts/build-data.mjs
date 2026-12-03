@@ -91,6 +91,7 @@ const REQUIRED_FILES = [
   path.join(DADA2_DIR, 'vsearch_sintax_assignment_rates.tsv'),
   path.join(DADA2_DIR, 'CoralITS2', 'CoralITS2_LULU_curated_counts_with_tax.tsv'),
   path.join(DADA2_DIR, 'CoralITS2_acro', 'CoralITS2_acro_LULU_curated_counts_with_tax.tsv'),
+  path.join(DADA2_DIR, '12S_Scle', '12S_Scle_LULU_curated_counts_with_tax.tsv'),
 ];
 
 const readTracking = loadReadTracking();
@@ -150,7 +151,7 @@ const META_COLS = new Set([
 
 const markers = {};
 
-for (const marker of ['CoralITS2', 'CoralITS2_acro']) {
+for (const marker of ['CoralITS2', 'CoralITS2_acro', '12S_Scle']) {
   const filePath = path.join(DADA2_DIR, marker, `${marker}_LULU_curated_counts_with_tax.tsv`);
   const rows = parseTSV(filePath);
   const sampleCols = Object.keys(rows[0]).filter((k) => !META_COLS.has(k)).sort();

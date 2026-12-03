@@ -59,6 +59,22 @@ export function AsvExplorerTable({ asvs, marker, selectedGenus, onSelectGenus })
   const displayed = filtered.slice(0, 150);
   const arrow = (col) => (sortBy === col ? (sortDir === 'desc' ? ' ↓' : ' ↑') : '');
 
+  const handleExportCsv = () => {
+    const cols = ['asv', 'total_reads', 'rel_abund', 'n_samples', 'order', 'family', 'genus', 'species', 'tax_source', 'pident', 'qcov', 'global_acc'];
+    const esc = (v) => {
+      const s = v == null ? '' : String(v);
+      return /[",\n]/.test(s) ? `"${s.replaceAll('"', '""')}"` : s;
+    };
+    const csv = [cols.join(','), ...filtered.map((r) => cols.map((c) => esc(r[c])).join(','))].join('\n');
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `${marker}${selectedGenus ? `_${selectedGenus}` : ''}_asvs.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
   return (
     <section className="chart-card">
       <div className="chart-header">
@@ -70,6 +86,9 @@ export function AsvExplorerTable({ asvs, marker, selectedGenus, onSelectGenus })
             Searchable, sortable table combining LULU-curated read counts, SINTAX (≥ 0.8), and usearch_global hits
           </p>
         </div>
+        <button type="button" className="export-btn" onClick={handleExportCsv}>
+          Export CSV ({filtered.length.toLocaleString()})
+        </button>
       </div>
 
       <div className="table-controls">
