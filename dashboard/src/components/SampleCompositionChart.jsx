@@ -21,12 +21,12 @@ export function SampleCompositionChart({
 
   const { keys, colorMap } = useMemo(() => {
     const top10 = (genusSummary || [])
-      .filter((g) => !g.genus.startsWith('Unassigned'))
+      .filter((g) => !/unassigned/i.test(g.genus))
       .slice(0, 10)
       .map((g) => g.genus);
 
     // If user clicked a genus outside top 10, include it so it highlights cleanly
-    if (selectedGenus && !selectedGenus.startsWith('Unassigned') && !top10.includes(selectedGenus)) {
+    if (selectedGenus && !/unassigned/i.test(selectedGenus) && !top10.includes(selectedGenus)) {
       top10.push(selectedGenus);
     }
 

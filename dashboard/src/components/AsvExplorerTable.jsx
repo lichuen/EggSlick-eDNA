@@ -20,11 +20,12 @@ export function AsvExplorerTable({ asvs, marker, selectedGenus, onSelectGenus })
     return (asvs || [])
       .filter((a) => {
         if (selectedGenus) {
-          const g = a.genus || 'Unassigned (<0.8)';
+          const g = a.genus_display || a.genus || 'Unassigned (<0.8)';
           if (g !== selectedGenus) return false;
         }
         if (statusFilter === 'assigned' && !a.genus) return false;
         if (statusFilter === 'unassigned' && a.genus) return false;
+        if (statusFilter === 'rescued' && a.tax_source !== 'usearch_global (>=97%)') return false;
         if (q) {
           const hay = [
             a.asv,
@@ -87,7 +88,8 @@ export function AsvExplorerTable({ asvs, marker, selectedGenus, onSelectGenus })
           aria-label="Filter by SINTAX genus assignment"
         >
           <option value="all">All ASVs</option>
-          <option value="assigned">SINTAX Genus ≥ 0.8</option>
+          <option value="assigned">Assigned Genus (Hybrid)</option>
+          <option value="rescued">Rescued via usearch_global (≥97%)</option>
           <option value="unassigned">Unassigned at Genus</option>
         </select>
         {selectedGenus && (

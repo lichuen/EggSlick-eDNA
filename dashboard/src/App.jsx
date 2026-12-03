@@ -1,8 +1,12 @@
 import React, { useEffect, useState } from 'react';
 import { Tooltip } from './components/Tooltip.jsx';
+import { ReadTrackingChart } from './components/ReadTrackingChart.jsx';
+import { ScleractiniaSummaryCard } from './components/ScleractiniaSummaryCard.jsx';
+import { GenusChordChart } from './components/GenusChordChart.jsx';
 import { LuluCurationChart } from './components/LuluCurationChart.jsx';
 import { AssignmentRatesChart } from './components/AssignmentRatesChart.jsx';
 import { TopGeneraChart } from './components/TopGeneraChart.jsx';
+import { TaxonRankChart } from './components/TaxonRankChart.jsx';
 import { SampleCompositionChart } from './components/SampleCompositionChart.jsx';
 import { PidentHistogramChart } from './components/PidentHistogramChart.jsx';
 import { AsvExplorerTable } from './components/AsvExplorerTable.jsx';
@@ -15,7 +19,7 @@ export default function App() {
   const [tooltip, setTooltip] = useState(null);
 
   useEffect(() => {
-    fetch('/data/eggslick_data.json')
+    fetch(`${import.meta.env.BASE_URL}data/eggslick_data.json`)
       .then((res) => {
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         return res.json();
@@ -126,6 +130,27 @@ export default function App() {
           </article>
         </section>
 
+        <ReadTrackingChart
+          readTracking={data.read_tracking}
+          activeMarker={marker}
+          onTooltip={setTooltip}
+        />
+
+        <ScleractiniaSummaryCard
+          markers={data.markers}
+          selectedGenus={selectedGenus}
+          onSelectGenus={setSelectedGenus}
+          onTooltip={setTooltip}
+        />
+
+        <GenusChordChart
+          markers={data.markers}
+          activeMarker={marker}
+          selectedGenus={selectedGenus}
+          onSelectGenus={setSelectedGenus}
+          onTooltip={setTooltip}
+        />
+
         <div className="chart-grid-2">
           <LuluCurationChart
             data={data.lulu_summary}
@@ -135,6 +160,27 @@ export default function App() {
           <AssignmentRatesChart
             rates={data.assignment_rates}
             marker={marker}
+            onTooltip={setTooltip}
+          />
+        </div>
+
+        <div className="chart-grid-2">
+          <TaxonRankChart
+            summaryData={active.order_summary}
+            rankLabel="Order"
+            parentLabel="Class"
+            marker={marker}
+            accentColor="#6366f1"
+            maxItems={12}
+            onTooltip={setTooltip}
+          />
+          <TaxonRankChart
+            summaryData={active.family_summary}
+            rankLabel="Family"
+            parentLabel="Order"
+            marker={marker}
+            accentColor="#0891b2"
+            maxItems={14}
             onTooltip={setTooltip}
           />
         </div>

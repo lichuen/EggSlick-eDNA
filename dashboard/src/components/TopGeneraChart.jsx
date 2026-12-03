@@ -58,7 +58,7 @@ export function TopGeneraChart({
       .call(d3.axisLeft(y).tickSizeOuter(0))
       .selectAll('text')
       .style('font-size', '11.5px')
-      .style('font-style', (d) => (d.startsWith('Unassigned') ? 'normal' : 'italic'))
+      .style('font-style', (d) => (/unassigned/i.test(d) ? 'normal' : 'italic'))
       .style('font-weight', (d) => (d === selectedGenus ? '700' : '500'))
       .style('fill', (d) => (d === selectedGenus ? '#0284c7' : '#1e293b'))
       .style('cursor', 'pointer')
@@ -75,7 +75,7 @@ export function TopGeneraChart({
       .attr('width', 0)
       .attr('fill', (d) => {
         if (d.genus === selectedGenus) return '#e11d48';
-        if (d.genus.startsWith('Unassigned')) return '#cbd5e1';
+        if (/unassigned/i.test(d.genus)) return '#cbd5e1';
         return metric === 'rel_abund' ? '#0284c7' : '#0d9488';
       })
       .attr('opacity', (d) => (!selectedGenus || d.genus === selectedGenus ? 1 : 0.4))
